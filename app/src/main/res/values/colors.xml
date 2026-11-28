@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand colour; the Pro edition overrides it so the two apps are easy to tell apart. -->
+    <color name="brand">#0F766E</color>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon for Android 7.x (no adaptive icons): same artwork on a round badge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="@color/brand" android:pathData="M0,54 a54,54 0 1,1 108,0 a54,54 0 1,1 -108,0" />
+    <group android:scaleX="1.35" android:scaleY="1.35" android:pivotX="54" android:pivotY="54">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:fillColor="#00000000"
+            android:pathData="M31,48 a17,17 0 1,1 34,0 a17,17 0 1,1 -34,0" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round"
+            android:pathData="M61,61 L73,73" />
+        <path android:fillColor="#FFD166"
+            android:pathData="M48,37 Q49.6,46.4 59,48 Q49.6,49.6 48,59 Q46.4,49.6 37,48 Q46.4,46.4 48,37 Z" />
+    </group>
+</vector>

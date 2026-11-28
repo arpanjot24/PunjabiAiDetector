@@ -20,14 +20,26 @@ object GemmaLlm : Llm {
     private val COEF = doubleArrayOf(0.9397011756673572, 0.21482999578774184, 0.07229006568582008, 0.00288883223957614, 0.4372976281692586)
     private const val BIAS = 0.008070393005419675
 
-    override val downloadLabel = "AI ਮਾਡਲ ਡਾਊਨਲੋਡ ਕਰੋ, 722 MB, Wi-Fi ਵਰਤੋ (Download AI model, 722 MB, use Wi-Fi)"
+    override val downloadLabel = "AI ਮਾਡਲ ਡਾਊਨਲੋਡ ਕਰੋ · 722 MB"
 
+    // Never rename these files: app updates keep filesDir, so installs keep an already-downloaded
+    // model (and can resume a partial download) only while these names stay the same.
     private fun file(ctx: Context) = File(ctx.filesDir, "gemma-3-1b-it-Q4_0.gguf")
     private var handle = 0L
 
     override fun isReady(ctx: Context) = file(ctx).length() == SIZE
 
-    override fun download(ctx: Context, progress: (String) -> Unit) {
+    @Volatile override var downloading = false
+        private set
+    @Volatile override var progressListener: ((Int) -> Unit)? = null
+    private fun progress(pct: Int) = progressListener?.invoke(pct)
+
+    override fun download(ctx: Context) {
+        synchronized(this) { if (downloading) return; downloading = true }
+        try { downloadOnce(ctx) } finally { downloading = false }
+    }
+
+    private fun downloadOnce(ctx: Context) {
         val part = File(ctx.filesDir, "gemma.part")
         if (ctx.filesDir.usableSpace + part.length() < SIZE + 50_000_000) error("ਫ਼ੋਨ ਵਿੱਚ ਥਾਂ ਘੱਟ ਹੈ (not enough storage)")
         val conn = URL(URL_).openConnection() as HttpURLConnection
@@ -44,12 +56,12 @@ object GemmaLlm : Llm {
                     val n = input.read(buf); if (n < 0) break
                     out.write(buf, 0, n); done += n
                     val pct = (done * 100 / SIZE).toInt()
-                    if (pct != lastPct) { lastPct = pct; progress("ਡਾਊਨਲੋਡ (downloading) $pct%") }
+                    if (pct != lastPct) { lastPct = pct; progress(pct) }
                 }
             }
         }
         if (part.length() != SIZE) error("ਡਾਊਨਲੋਡ ਅਧੂਰਾ, ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ (incomplete, try again)")
-        progress("ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ (verifying)…")
+        progress(-1)
         val md = MessageDigest.getInstance("SHA-256")
         part.inputStream().use { s -> val b = ByteArray(1 shl 20); while (true) { val n = s.read(b); if (n < 0) break; md.update(b, 0, n) } }
         if (md.digest().joinToString("") { "%02x".format(it) } != SHA256) { part.delete(); error("ਫ਼ਾਈਲ ਖ਼ਰਾਬ, ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ (corrupt file, try again)") }

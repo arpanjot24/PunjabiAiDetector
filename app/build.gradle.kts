@@ -18,7 +18,7 @@ android {
     productFlavors {
         create("lite") {
             dimension = "edition"
-            manifestPlaceholders["appLabel"] = "ਪੰਜਾਬੀ AI ਜਾਂਚ"
+            manifestPlaceholders["appLabel"] = "ਪਰਖ"
         }
         // Separate app (own package) with an on-device LLM; versioned on its own "pro-v" release channel.
         create("pro") {
@@ -27,7 +27,7 @@ android {
             minSdk = 26  // native libs are built against Android 8.0 (API 26)
             versionCode = (findProperty("proVersionCode") as String?)?.toInt() ?: 1
             versionName = (findProperty("proVersionName") as String?) ?: "1.0"
-            manifestPlaceholders["appLabel"] = "ਪੰਜਾਬੀ AI ਜਾਂਚ Pro"
+            manifestPlaceholders["appLabel"] = "ਪਰਖ Pro"
             ndk { abiFilters += "arm64-v8a" }  // native LLM libs are built for 64-bit ARM only
         }
     }
