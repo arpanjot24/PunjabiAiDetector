@@ -32,10 +32,14 @@ object Updater {
                 conn.connectTimeout = 5000; conn.readTimeout = 5000
                 conn.setRequestProperty("Accept", "application/vnd.github+json")
                 val all = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
-                val json = (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull {
+                // GitHub doesn't list releases strictly newest-first, so take the highest version on the channel.
+                val json = (0 until all.length()).map { all.getJSONObject(it) }.filter {
                     val t = it.getString("tag_name")
                     !it.optBoolean("draft") && !it.optBoolean("prerelease") &&
                         t.startsWith(Edition.TAG_PREFIX) && t.getOrNull(Edition.TAG_PREFIX.length)?.isDigit() == true
+                }.reduceOrNull { a, b ->
+                    val va = a.getString("tag_name").removePrefix(Edition.TAG_PREFIX)
+                    if (isNewer(b.getString("tag_name").removePrefix(Edition.TAG_PREFIX), va)) b else a
                 } ?: return@Thread
                 val tag = json.getString("tag_name")
                 if (!isNewer(tag.removePrefix(Edition.TAG_PREFIX), current)) return@Thread
