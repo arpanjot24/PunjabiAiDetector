@@ -1,9 +1,13 @@
 package com.example.punjabiai
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class DetectorTest {
+    private val model = Model(File("src/main/assets/model.bin").readBytes())
+
     private val ai = """
         ਪੰਜਾਬ ਦੀ ਖੇਤੀਬਾੜੀ ਰਾਜ ਦੀ ਆਰਥਿਕਤਾ ਵਿੱਚ ਇੱਕ ਮਹੱਤਵਪੂਰਨ ਭੂਮਿਕਾ ਨਿਭਾਉਂਦੀ ਹੈ।
         ਇਸ ਤੋਂ ਇਲਾਵਾ, ਇਹ ਲੱਖਾਂ ਲੋਕਾਂ ਨੂੰ ਰੁਜ਼ਗਾਰ ਦੇਣ ਵਿੱਚ ਵਿਆਪਕ ਯੋਗਦਾਨ ਪਾਉਂਦੀ ਹੈ।
@@ -20,7 +24,14 @@ class DetectorTest {
         ਬੱਲੇ!
     """.trimIndent()
 
-    @Test fun aiTextScoresHigh() = assertTrue(Detector.analyze(ai).score >= 65)
-    @Test fun humanTextScoresLow() = assertTrue(Detector.analyze(human).score <= 35)
-    @Test fun shortTextRejected() = assertTrue(Detector.analyze("ਸਤ ਸ੍ਰੀ ਅਕਾਲ").tooShort)
+    @Test fun aiTextScoresHigh() = assertTrue(Detector.analyze(ai, model).score >= 65)
+    @Test fun humanTextScoresLow() = assertTrue(Detector.analyze(human, model).score <= 35)
+    @Test fun shortTextRejected() = assertTrue(Detector.analyze("ਸਤ ਸ੍ਰੀ ਅਕਾਲ", model).tooShort)
+
+    // Expected values computed by tools/train.py's features() on the same model: Kotlin must match Python.
+    @Test fun matchesPythonFeatures() {
+        assertEquals(0.9044616637610124, model.score("ਪੰਜਾਬ ਦੀ ਖੇਤੀਬਾੜੀ ਰਾਜ ਦੀ ਆਰਥਿਕਤਾ ਵਿੱਚ ਇੱਕ **ਮਹੱਤਵਪੂਰਨ** ਭੂਮਿਕਾ ਨਿਭਾਉਂਦੀ ਹੈ।"), 1e-4)
+        assertEquals(0.3347476831390783, model.score("ਓਏ ਯਾਰ ਕੱਲ੍ਹ ਮੈਂ ਖੇਤ ਗਿਆ ਸੀ 😂 ok bro"), 1e-4)
+        assertEquals(0.43209477701605625, model.score(""), 1e-4)
+    }
 }

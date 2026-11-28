@@ -12,6 +12,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val model = Model(assets.open("model.bin").use { it.readBytes() })
         val pad = (16 * resources.displayMetrics.density).toInt()
         val input = EditText(this).apply {
             hint = "ਇੱਥੇ ਪੰਜਾਬੀ ਲਿਖਤ ਪੇਸਟ ਕਰੋ…"
@@ -22,7 +23,7 @@ class MainActivity : Activity() {
         val button = Button(this).apply {
             text = "ਜਾਂਚ ਕਰੋ (Check)"
             setOnClickListener {
-                val r = Detector.analyze(input.text.toString())
+                val r = Detector.analyze(input.text.toString(), model)
                 result.text = if (r.tooShort) r.reasons.first() else buildString {
                     val verdict = when {
                         r.score >= 65 -> "ਸ਼ਾਇਦ AI ਨੇ ਲਿਖਿਆ (likely AI)"
@@ -30,8 +31,9 @@ class MainActivity : Activity() {
                         else -> "ਪੱਕਾ ਨਹੀਂ ਕਹਿ ਸਕਦੇ (unsure)"
                     }
                     append("AI ਸੰਭਾਵਨਾ: ${r.score}%\n$verdict\n\n")
+                    if (r.reasons.isNotEmpty()) append("ਹੋਰ ਸੰਕੇਤ (other signals):\n")
                     r.reasons.forEach { append("• $it\n") }
-                    append("\nਨੋਟ: ਇਹ ਅੰਦਾਜ਼ਾ ਹੈ, ਸਬੂਤ ਨਹੀਂ। (Estimate only, not proof.)")
+                    append("\nਨੋਟ: ਇਹ ਫ਼ੋਨ 'ਤੇ ਚੱਲਣ ਵਾਲੇ ਮਾਡਲ ਦਾ ਅੰਦਾਜ਼ਾ ਹੈ, ਸਬੂਤ ਨਹੀਂ। ਲੰਮੀ ਲਿਖਤ ਨਾਲ ਨਤੀਜਾ ਵਧੇਰੇ ਭਰੋਸੇਯੋਗ ਹੁੰਦਾ ਹੈ।\n(On-device model estimate, not proof. Longer text gives more reliable results.)")
                 }
             }
         }
