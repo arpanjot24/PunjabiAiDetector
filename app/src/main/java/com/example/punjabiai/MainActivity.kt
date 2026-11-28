@@ -33,6 +33,7 @@ class MainActivity : Activity() {
 
     private lateinit var resultCard: LinearLayout
     private lateinit var scoreText: TextView
+    private lateinit var humanText: TextView
     private lateinit var verdictText: TextView
     private lateinit var scoreBar: ProgressBar
     private lateinit var detailText: TextView
@@ -142,33 +143,42 @@ class MainActivity : Activity() {
         }
 
         // Result card
-        scoreText = text("", 44f, ink, bold = true)
-        verdictText = text("", 17f, ink, bold = true)
-        scoreBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+        scoreText = text("", 34f, red, bold = true).apply { gravity = Gravity.CENTER }
+        humanText = text("", 34f, green, bold = true).apply { gravity = Gravity.CENTER }
+        verdictText = text("", 20f, ink, bold = true)
+        // Red part = chance of AI, green remainder = chance of a human writer.
+        scoreBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progressTintList = ColorStateList.valueOf(red)
+            progressBackgroundTintList = ColorStateList.valueOf(green); scaleY = 2f
+        }
         detailText = text("", 14f, ink).apply { setLineSpacing(0f, 1.25f) }
         shareButton = flatButton("ਸਾਂਝਾ ਕਰੋ (Share result)") {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText), null))
         }
         resultCard = card().apply {
             visibility = View.GONE
+            addView(verdictText)
             addView(LinearLayout(this@MainActivity).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(scoreText)
-                addView(verdictText, wrap().apply { leftMargin = dp(14) })
-            })
-            addView(scoreBar, full().apply { topMargin = dp(6) })
+                addView(scoreText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(humanText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }, full().apply { topMargin = dp(10) })
+            addView(scoreBar, full().apply { topMargin = dp(10) })
             addView(detailText, full().apply { topMargin = dp(12) })
             addView(shareButton, wrap().apply { gravity = Gravity.END })
         }
 
         check.setOnClickListener {
             val text = input.text.toString()
+            val t0 = System.nanoTime()
             val r = try { model?.let { Detector.analyze(text, it) } } catch (e: Throwable) { null }
-            if (r == null || r.tooShort || llm == null || !llm.isReady(this)) { showResult(r, null, llm != null); return@setOnClickListener }
+            val smallMs = (System.nanoTime() - t0) / 1_000_000
+            if (r == null || r.tooShort || llm == null || !llm.isReady(this)) { showResult(r, null, llm != null, smallMs, null); return@setOnClickListener }
             check.isEnabled = false; check.text = "ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ… (Checking…)"
             Thread {
+                val t1 = System.nanoTime()
                 val p = try { llm.probability(this, text) } catch (e: Throwable) { null }
-                runOnUiThread { check.isEnabled = true; check.text = "ਜਾਂਚ ਕਰੋ · Check"; showResult(r, p, true) }
+                val llmMs = (System.nanoTime() - t1) / 1_000_000
+                runOnUiThread { check.isEnabled = true; check.text = "ਜਾਂਚ ਕਰੋ · Check"; showResult(r, p, true, smallMs, llmMs) }
             }.start()
         }
 
@@ -203,10 +213,10 @@ class MainActivity : Activity() {
     }
 
     /** [llmProb] is the Pro LLM's probability; the final score averages it with the small model's. */
-    private fun showResult(r: Result?, llmProb: Double?, isPro: Boolean) {
+    private fun showResult(r: Result?, llmProb: Double?, isPro: Boolean, smallMs: Long, llmMs: Long?) {
         resultCard.visibility = View.VISIBLE
         if (r == null || r.tooShort) {
-            scoreText.text = ""; scoreBar.visibility = View.GONE; shareButton.visibility = View.GONE
+            scoreText.text = ""; humanText.text = ""; scoreBar.visibility = View.GONE; shareButton.visibility = View.GONE
             verdictText.setTextColor(amber)
             verdictText.text = if (r == null) "ਮਾਡਲ ਲੋਡ ਨਹੀਂ ਹੋਇਆ, ਐਪ ਅੱਪਡੇਟ ਕਰੋ\n(Model failed to load, please update)" else r.reasons.first()
             detailText.text = ""
@@ -218,18 +228,22 @@ class MainActivity : Activity() {
             score <= 35 -> "ਸ਼ਾਇਦ ਇਨਸਾਨ ਨੇ ਲਿਖਿਆ\n(Likely human)" to green
             else -> "ਪੱਕਾ ਨਹੀਂ ਕਹਿ ਸਕਦੇ\n(Unsure)" to amber
         }
-        scoreText.text = "$score%"; scoreText.setTextColor(color)
-        verdictText.text = verdict; verdictText.setTextColor(color)
-        scoreBar.visibility = View.VISIBLE; scoreBar.progress = score; scoreBar.progressTintList = ColorStateList.valueOf(color)
+        scoreText.text = "$score%\nAI"
+        humanText.text = "${100 - score}%\nਇਨਸਾਨ (Human)"
+        verdictText.text = verdict.replace("\n", " "); verdictText.setTextColor(color)
+        scoreBar.visibility = View.VISIBLE; scoreBar.progress = score
         shareButton.visibility = View.VISIBLE
         detailText.text = buildString {
-            append("AI ਸੰਭਾਵਨਾ (chance of AI)\n")
+            append("AI ਨੇ ਲਿਖਿਆ ਹੋਣ ਦੀ ਸੰਭਾਵਨਾ $score%, ਇਨਸਾਨ ਨੇ ਲਿਖਿਆ ਹੋਣ ਦੀ ${100 - score}%\n(Chance written by AI $score%, by a person ${100 - score}%)\n")
             if (llmProb != null) append("ਛੋਟਾ ਮਾਡਲ (small model) ${r.score}% · ਵੱਡਾ ਮਾਡਲ (large model) ${(llmProb * 100).toInt()}%\n")
             else if (isPro) append("ਸਿਰਫ਼ ਛੋਟਾ ਮਾਡਲ ਵਰਤਿਆ; ਬਿਹਤਰ ਨਤੀਜੇ ਲਈ ਵੱਡਾ ਮਾਡਲ ਡਾਊਨਲੋਡ ਕਰੋ।\n(Small model only; download the large model for better results.)\n")
+            append("ਸਮਾਂ (time): ਛੋਟਾ ਮਾਡਲ (small) $smallMs ms")
+            if (llmMs != null) append(" · ਵੱਡਾ ਮਾਡਲ (large) ${"%.1f".format(llmMs / 1000.0)} s")
+            append("\n")
             if (r.reasons.isNotEmpty()) { append("\nਸੰਕੇਤ (signals):\n"); r.reasons.forEach { append("• $it\n") } }
             append("\nਇਹ ਅੰਦਾਜ਼ਾ ਹੈ, ਸਬੂਤ ਨਹੀਂ। ਲੰਮੀ ਲਿਖਤ ਨਾਲ ਨਤੀਜਾ ਵਧੇਰੇ ਭਰੋਸੇਯੋਗ ਹੁੰਦਾ ਹੈ।\n(An estimate, not proof. Longer text gives more reliable results.)")
         }
-        shareText = "ਪਰਖ: AI ਸੰਭਾਵਨਾ $score% · ${verdict.replace("\n", " ")}\n(ਅੰਦਾਜ਼ਾ, ਸਬੂਤ ਨਹੀਂ · estimate, not proof)"
+        shareText = "ਪਰਖ: AI $score% · ਇਨਸਾਨ (Human) ${100 - score}% · ${verdict.replace("\n", " ")}\n(ਅੰਦਾਜ਼ਾ, ਸਬੂਤ ਨਹੀਂ · estimate, not proof)"
     }
 
     // --- small view helpers ---
