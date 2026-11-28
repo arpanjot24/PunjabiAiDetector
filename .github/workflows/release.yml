@@ -1,43 +1,26 @@
-# Push a tag like v1.2 -> publishes a GitHub Release with the signed APK; the app's update check finds it.
-# If the RELEASE_* secrets are set, the APK is built and signed here; otherwise the pre-signed
-# PunjabiAiDetector.apk on the `apk` branch is used.
+# Push a new signed PunjabiAiDetector.apk to the `apk` branch -> this publishes GitHub Release v<versionName>
+# with that APK attached; the app's update check finds it. Nothing happens if that version is already released.
 name: Release APK
 on:
   push:
-    tags: ["v*"]
+    branches: [apk]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      HAS_KEY: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-java@v4
-        if: env.HAS_KEY == 'true'
-        with: { distribution: temurin, java-version: "17" }
-      - name: Build signed APK
-        if: env.HAS_KEY == 'true'
-        env:
-          ORG_GRADLE_PROJECT_RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
-          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: release
-          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-        run: |
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "${{ runner.temp }}/release.jks"
-          ./gradlew assembleRelease testReleaseUnitTest -PversionName="${GITHUB_REF_NAME#v}" -PversionCode=$((GITHUB_RUN_NUMBER + 10))
-          cp app/build/outputs/apk/release/app-release.apk PunjabiAiDetector.apk
-      - name: Use pre-signed APK from the apk branch
-        if: env.HAS_KEY != 'true'
-        run: git show origin/apk:PunjabiAiDetector.apk > PunjabiAiDetector.apk
-      - name: Check APK version matches the tag
-        # A mismatch would make every app offer the same update forever.
+        with: { ref: apk }
+      - name: Read version from APK
+        id: v
         run: |
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | tail -1)
           "$AAPT" dump badging PunjabiAiDetector.apk | head -1
-          "$AAPT" dump badging PunjabiAiDetector.apk | grep -q "versionName='${GITHUB_REF_NAME#v}'"
+          echo "tag=v$("$AAPT" dump badging PunjabiAiDetector.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)" >> "$GITHUB_OUTPUT"
       - name: Publish release
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" PunjabiAiDetector.apk --title "$GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.v.outputs.tag }}" }
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$TAG already released"; exit 0; fi
+          gh release create "$TAG" PunjabiAiDetector.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes "Punjabi AI detector $TAG"
