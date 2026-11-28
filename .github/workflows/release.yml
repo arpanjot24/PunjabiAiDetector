@@ -1,0 +1,29 @@
+# Push a tag like v1.1 -> builds a signed APK and publishes a GitHub Release the app's update check finds.
+name: Release APK
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+      - name: Build signed APK
+        env:
+          ORG_GRADLE_PROJECT_RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: release
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "${{ runner.temp }}/release.jks"
+          VERSION="${GITHUB_REF_NAME#v}"
+          ./gradlew assembleRelease testReleaseUnitTest -PversionName="$VERSION" -PversionCode=$((GITHUB_RUN_NUMBER + 1))
+          cp app/build/outputs/apk/release/app-release.apk PunjabiAiDetector.apk
+      - name: Publish release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" PunjabiAiDetector.apk --title "$GITHUB_REF_NAME" --generate-notes
