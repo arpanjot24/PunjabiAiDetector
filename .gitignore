@@ -5,3 +5,4 @@ local.properties
 KEEP-SAFE-signing/
 *.jks
 *.apk
+__pycache__/
