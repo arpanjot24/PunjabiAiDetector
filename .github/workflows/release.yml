@@ -1,5 +1,5 @@
-# Push a new signed PunjabiAiDetector.apk to the `apk` branch -> this publishes GitHub Release v<versionName>
-# with that APK attached; the app's update check finds it. Nothing happens if that version is already released.
+# Push new signed APKs to the `apk` branch -> this publishes a GitHub Release per new version, with the APK
+# attached; each app's update check finds its own channel. Nothing happens for versions already released.
 name: Release APK
 on:
   push:
@@ -13,14 +13,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: apk }
-      - name: Read version from APK
-        id: v
+      - name: Publish a release for each new APK
+        env: { GH_TOKEN: "${{ github.token }}" }
+        # The small app uses tags v<version>; the Pro app pro-v<version> and is never marked "latest",
+        # because v1.3 and older small-app installs only look at the latest release.
         run: |
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | tail -1)
-          "$AAPT" dump badging PunjabiAiDetector.apk | head -1
-          echo "tag=v$("$AAPT" dump badging PunjabiAiDetector.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)" >> "$GITHUB_OUTPUT"
-      - name: Publish release
-        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.v.outputs.tag }}" }
-        run: |
-          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$TAG already released"; exit 0; fi
-          gh release create "$TAG" PunjabiAiDetector.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes "Punjabi AI detector $TAG"
+          for pair in "PunjabiAiDetector.apk:v:true" "PunjabiAiDetectorPro.apk:pro-v:false"; do
+            IFS=: read -r APK PREFIX LATEST <<< "$pair"
+            [ -f "$APK" ] || continue
+            "$AAPT" dump badging "$APK" | head -1
+            TAG="$PREFIX$("$AAPT" dump badging "$APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)"
+            if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$TAG already released"; continue; fi
+            gh release create "$TAG" "$APK" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes "Punjabi AI detector $TAG" --latest=$LATEST
+          done
