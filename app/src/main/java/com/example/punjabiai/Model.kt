@@ -52,18 +52,18 @@ class Model(bytes: ByteArray) {
 
     private companion object {
         val MARKUP = Regex("[#*|`_>~]")
-
-        // Same as Python's str.split(). No regex: Android's regex engine rejects the (?U) flag and crashed the app.
-        fun splitWords(s: String): List<String> {
-            val out = ArrayList<String>()
-            val cur = StringBuilder()
-            for (c in s) {
-                if (Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '\u0085') {
-                    if (cur.isNotEmpty()) { out += cur.toString(); cur.setLength(0) }
-                } else cur.append(c)
-            }
-            if (cur.isNotEmpty()) out += cur.toString()
-            return out
-        }
     }
+}
+
+/** Same as Python's str.split(). No regex: Android's regex engine rejects the (?U) flag and crashed the app. */
+fun splitWords(s: String): List<String> {
+    val out = ArrayList<String>()
+    val cur = StringBuilder()
+    for (c in s) {
+        if (Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '\u0085') {
+            if (cur.isNotEmpty()) { out += cur.toString(); cur.setLength(0) }
+        } else cur.append(c)
+    }
+    if (cur.isNotEmpty()) out += cur.toString()
+    return out
 }

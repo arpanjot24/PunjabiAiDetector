@@ -14,6 +14,23 @@ android {
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("versionName") as String?) ?: "1.0"
     }
+    flavorDimensions += "edition"
+    productFlavors {
+        create("lite") {
+            dimension = "edition"
+            manifestPlaceholders["appLabel"] = "ਪੰਜਾਬੀ AI ਜਾਂਚ"
+        }
+        // Separate app (own package) with an on-device LLM; versioned on its own "pro-v" release channel.
+        create("pro") {
+            dimension = "edition"
+            applicationIdSuffix = ".pro"
+            minSdk = 26  // native libs are built against Android 8.0 (API 26)
+            versionCode = (findProperty("proVersionCode") as String?)?.toInt() ?: 1
+            versionName = (findProperty("proVersionName") as String?) ?: "1.0"
+            manifestPlaceholders["appLabel"] = "ਪੰਜਾਬੀ AI ਜਾਂਚ Pro"
+            ndk { abiFilters += "arm64-v8a" }  // native LLM libs are built for 64-bit ARM only
+        }
+    }
     // Key details come from Gradle properties: -P flags, ~/.gradle/gradle.properties, or ORG_GRADLE_PROJECT_* env vars in CI.
     val storePath = findProperty("RELEASE_STORE_FILE") as String?
     signingConfigs {

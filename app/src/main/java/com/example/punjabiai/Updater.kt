@@ -4,7 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
-import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -27,15 +27,21 @@ object Updater {
         val current = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: return
         Thread {
             try {
-                val conn = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
+                // Both apps share the repo, so pick the newest release on this edition's channel ("v…" or "pro-v…").
+                val conn = URL("https://api.github.com/repos/$REPO/releases?per_page=30").openConnection() as HttpURLConnection
                 conn.connectTimeout = 5000; conn.readTimeout = 5000
                 conn.setRequestProperty("Accept", "application/vnd.github+json")
-                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val all = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+                val json = (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull {
+                    val t = it.getString("tag_name")
+                    !it.optBoolean("draft") && !it.optBoolean("prerelease") &&
+                        t.startsWith(Edition.TAG_PREFIX) && t.getOrNull(Edition.TAG_PREFIX.length)?.isDigit() == true
+                } ?: return@Thread
                 val tag = json.getString("tag_name")
-                if (!isNewer(tag, current)) return@Thread
+                if (!isNewer(tag.removePrefix(Edition.TAG_PREFIX), current)) return@Thread
                 val assets = json.optJSONArray("assets")
                 val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
-                    .firstOrNull { it.getString("name").endsWith(".apk") }
+                    .firstOrNull { it.getString("name") == Edition.APK_NAME }
                 val url = apk?.getString("browser_download_url") ?: json.getString("html_url")
                 activity.runOnUiThread {
                     if (activity.isFinishing) return@runOnUiThread
