@@ -34,7 +34,7 @@ class Model(bytes: ByteArray) {
         }
         fun addKey(s: String) { val c = s.codePoints().toArray(); add(c, 0, c.size) }
 
-        val words = MARKUP.replace(text, " ").split(SPACE).filter { it.isNotEmpty() }
+        val words = splitWords(MARKUP.replace(text, " "))
         for (w in words) {
             val c = " $w ".codePoints().toArray()
             for (n in 1..4) for (i in 0..c.size - n) add(c, i, i + n)
@@ -52,6 +52,18 @@ class Model(bytes: ByteArray) {
 
     private companion object {
         val MARKUP = Regex("[#*|`_>~]")
-        val SPACE = Regex("(?U)\\s+")
+
+        // Same as Python's str.split(). No regex: Android's regex engine rejects the (?U) flag and crashed the app.
+        fun splitWords(s: String): List<String> {
+            val out = ArrayList<String>()
+            val cur = StringBuilder()
+            for (c in s) {
+                if (Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '\u0085') {
+                    if (cur.isNotEmpty()) { out += cur.toString(); cur.setLength(0) }
+                } else cur.append(c)
+            }
+            if (cur.isNotEmpty()) out += cur.toString()
+            return out
+        }
     }
 }

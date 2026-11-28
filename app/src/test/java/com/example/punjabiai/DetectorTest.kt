@@ -33,5 +33,6 @@ class DetectorTest {
         assertEquals(0.9044616637610124, model.score("ਪੰਜਾਬ ਦੀ ਖੇਤੀਬਾੜੀ ਰਾਜ ਦੀ ਆਰਥਿਕਤਾ ਵਿੱਚ ਇੱਕ **ਮਹੱਤਵਪੂਰਨ** ਭੂਮਿਕਾ ਨਿਭਾਉਂਦੀ ਹੈ।"), 1e-4)
         assertEquals(0.3347476831390783, model.score("ਓਏ ਯਾਰ ਕੱਲ੍ਹ ਮੈਂ ਖੇਤ ਗਿਆ ਸੀ 😂 ok bro"), 1e-4)
         assertEquals(0.43209477701605625, model.score(""), 1e-4)
+        assertEquals(0.41170780616290986, model.score("ਸਤਿ ਸ੍ਰੀ\tਅਕਾਲ\n\nਜੀ  ਕਿਵੇਂ ਹੋ"), 1e-4)
     }
 }

@@ -12,7 +12,10 @@ import android.widget.TextView
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val model = Model(assets.open("model.bin").use { it.readBytes() })
+        // Check for updates first, so a broken release can always be replaced by a fixed one.
+        Updater.check(this)
+        // Never let a model problem stop the app from opening; show the error instead.
+        val model = try { Model(assets.open("model.bin").use { it.readBytes() }) } catch (e: Throwable) { null }
         val pad = (16 * resources.displayMetrics.density).toInt()
         val input = EditText(this).apply {
             hint = "ਇੱਥੇ ਪੰਜਾਬੀ ਲਿਖਤ ਪੇਸਟ ਕਰੋ…"
@@ -23,8 +26,11 @@ class MainActivity : Activity() {
         val button = Button(this).apply {
             text = "ਜਾਂਚ ਕਰੋ (Check)"
             setOnClickListener {
-                val r = Detector.analyze(input.text.toString(), model)
-                result.text = if (r.tooShort) r.reasons.first() else buildString {
+                val r = try {
+                    model?.let { Detector.analyze(input.text.toString(), it) }
+                } catch (e: Throwable) { null }
+                result.text = if (r == null) "ਮਾਡਲ ਲੋਡ ਨਹੀਂ ਹੋਇਆ, ਕਿਰਪਾ ਕਰਕੇ ਐਪ ਅੱਪਡੇਟ ਕਰੋ। (Model failed to load, please update the app.)"
+                else if (r.tooShort) r.reasons.first() else buildString {
                     val verdict = when {
                         r.score >= 65 -> "ਸ਼ਾਇਦ AI ਨੇ ਲਿਖਿਆ (likely AI)"
                         r.score <= 35 -> "ਸ਼ਾਇਦ ਇਨਸਾਨ ਨੇ ਲਿਖਿਆ (likely human)"
@@ -43,6 +49,5 @@ class MainActivity : Activity() {
             addView(input); addView(button); addView(result)
         }
         setContentView(ScrollView(this).apply { addView(column) })
-        Updater.check(this)
     }
 }
