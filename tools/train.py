@@ -101,6 +101,20 @@ def load(d, rng):
     # Casual human Punjabi: human-translated product reviews (ai4bharat/IndicSentiment), 6 per document.
     rv = [json.loads(l)["INDIC REVIEW"] for l in open(f"{d}/indicsent_pa.json") if l.strip()]
     raw["reviews"] = [" ".join(r for r in rv[i:i + 6] if r) for i in range(0, len(rv), 6)]
+    # Human web text from before ChatGPT (ai4bharat/IndicCorpV2 pa.txt, byte-range slices saved as indiccorp_*.txt).
+    # Dialect/casual paragraphs are kept as their own source so the model learns that people write that way too.
+    import glob, re
+    seen, corp = set(), []
+    for f in sorted(glob.glob(f"{d}/indiccorp_*.txt")):
+        for l in open(f, errors="ignore"):
+            l = l.strip()
+            if len(l.split()) >= 30 and l not in seen:
+                seen.add(l); corp.append(l)
+    casual_marks = re.compile(r"( ਆ[।,]| ਨੇ[।,]|ਹੋਊ|ਜਾਊ|ਕਰੂ| ਈ | ਬਈ | ਯਾਰ |ਆਂਦਾ| ਸੀਗਾ|ਹੈਗਾ| ਜਿਹੜਾ| ਤਾਂ ਕੀ |ਮੈਂ ਤਾਂ)")
+    raw["casual"] = [l for l in corp if len(casual_marks.findall(l)) >= 2]
+    raw["corp"] = random.Random(5).sample(corp, 15000)
+    # "Undetectable"-style AI text written by a frontier model (test passages live in ai_evasive_test.txt, never trained on).
+    raw["evasive_mine"] = [l for l in open(os.path.join(os.path.dirname(__file__), "ai_evasive_train.txt")) if l.strip()]
     raw["wiki"] = [" ".join(l for l in t.split("\n") if len(l.split()) > 8) for t in wiki[:8000]]  # drop headings, stubs
     out = {}
     for src, texts in raw.items():
@@ -113,11 +127,11 @@ def load(d, rng):
     return out
 
 
-LABEL = {"mine": 1, "sehaj": 1, "amrit": 1, "wikichat": 1, "anudesh": 1, "evasive": 1, "evasive_held": 1,
+LABEL = {"mine": 1, "sehaj": 1, "amrit": 1, "wikichat": 1, "anudesh": 1, "evasive": 1, "evasive_held": 1, "evasive_mine": 1, "casual": 0, "corp": 0,
          "aya": 0, "wiki": 0, "news": 0, "reviews": 0}
 ALWAYS_TEST = {"evasive_held"}
 CAP = 15000  # max training chunks per source, so no single source dominates
-WEIGHT = {"mine": 30.0, "evasive": 20.0, "reviews": 20.0}  # few but diverse samples, upweighted
+WEIGHT = {"mine": 30.0, "evasive": 10.0, "reviews": 20.0, "evasive_mine": 40.0, "casual": 6.0, "news": 4.0, "wiki": 3.0, "corp": 2.0}  # chosen by held-out tests
 
 
 def matrix(rows):
@@ -135,7 +149,7 @@ def main(d, out, holdout=None):
     for src, docs in data.items():
         rows = []
         for doc, cs in docs.items():
-            part = test if src == holdout or src in ALWAYS_TEST or (src != "mine" and rng.random() < 0.15) else rows
+            part = test if src == holdout or src in ALWAYS_TEST or (src not in ("mine", "evasive_mine") and rng.random() < 0.15) else rows
             part += [(c, LABEL[src], src) for c in cs]
         train += rng.sample(rows, min(len(rows), CAP))
     # Balance classes.

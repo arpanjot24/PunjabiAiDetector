@@ -30,9 +30,9 @@ class DetectorTest {
 
     // Expected values computed by tools/train.py's features() on the same model: Kotlin must match Python.
     @Test fun matchesPythonFeatures() {
-        assertEquals(0.9044616637610124, model.score("ਪੰਜਾਬ ਦੀ ਖੇਤੀਬਾੜੀ ਰਾਜ ਦੀ ਆਰਥਿਕਤਾ ਵਿੱਚ ਇੱਕ **ਮਹੱਤਵਪੂਰਨ** ਭੂਮਿਕਾ ਨਿਭਾਉਂਦੀ ਹੈ।"), 1e-4)
-        assertEquals(0.3347476831390783, model.score("ਓਏ ਯਾਰ ਕੱਲ੍ਹ ਮੈਂ ਖੇਤ ਗਿਆ ਸੀ 😂 ok bro"), 1e-4)
-        assertEquals(0.43209477701605625, model.score(""), 1e-4)
-        assertEquals(0.41170780616290986, model.score("ਸਤਿ ਸ੍ਰੀ\tਅਕਾਲ\n\nਜੀ  ਕਿਵੇਂ ਹੋ"), 1e-4)
+        assertEquals(0.6692273901364882, model.score("ਪੰਜਾਬ ਦੀ ਖੇਤੀਬਾੜੀ ਰਾਜ ਦੀ ਆਰਥਿਕਤਾ ਵਿੱਚ ਇੱਕ **ਮਹੱਤਵਪੂਰਨ** ਭੂਮਿਕਾ ਨਿਭਾਉਂਦੀ ਹੈ।"), 1e-4)
+        assertEquals(0.45264420494524005, model.score("ਓਏ ਯਾਰ ਕੱਲ੍ਹ ਮੈਂ ਖੇਤ ਗਿਆ ਸੀ 😂 ok bro"), 1e-4)
+        assertEquals(0.01765779166614839, model.score(""), 1e-4)
+        assertEquals(0.04308181835024605, model.score("ਸਤਿ ਸ੍ਰੀ\tਅਕਾਲ\n\nਜੀ  ਕਿਵੇਂ ਹੋ"), 1e-4)
     }
 }
