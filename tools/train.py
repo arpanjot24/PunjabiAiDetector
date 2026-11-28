@@ -2,7 +2,7 @@
 
 Data (HuggingFace), AI: Nam-toon-studio/Sehaj-Gurmukhi-Frontier-Reasoning, Nam-toon-studio/amrit-punjabi-own-instruct,
 ai4bharat/indic-align (wiki_chat shard 0, anudesh). Human: CohereLabs/aya_dataset (Panjabi), wikimedia/wikipedia 20231101.pa,
-mteb/PunjabiNewsClassification.
+mteb/PunjabiNewsClassification, ai4bharat/IndicSentiment (pa reviews). Humanized AI: Sarvam-1 output from gen_evasive.py.
 Usage: python3 train.py DATA_DIR OUT_ASSET_PATH [HOLDOUT_SOURCE]
 Features must match Detector.kt exactly: FNV-1a hash of char 1-4 grams of " "+word+" ", 2^18 buckets.
 """
@@ -93,6 +93,14 @@ def load(d, rng):
     # Extra native-AI samples (stories, recipes, letters, greetings, AI-written news) the public sets lack.
     import os
     raw["mine"] = [l for l in open(os.path.join(os.path.dirname(__file__), "ai_native_train.txt")) if l.strip()]
+    # "Humanized" AI text: Sarvam-1 continuing casual first-person openings (tools/gen_evasive.py).
+    # Openings 35+ are held out entirely so the test measures unseen topics.
+    ev = [json.loads(l) for l in open(f"{d}/evasive_sarvam.jsonl")]
+    raw["evasive"] = [e["text"] for e in ev if e["opening"] < 35]
+    raw["evasive_held"] = [e["text"] for e in ev if e["opening"] >= 35]
+    # Casual human Punjabi: human-translated product reviews (ai4bharat/IndicSentiment), 6 per document.
+    rv = [json.loads(l)["INDIC REVIEW"] for l in open(f"{d}/indicsent_pa.json") if l.strip()]
+    raw["reviews"] = [" ".join(r for r in rv[i:i + 6] if r) for i in range(0, len(rv), 6)]
     raw["wiki"] = [" ".join(l for l in t.split("\n") if len(l.split()) > 8) for t in wiki[:8000]]  # drop headings, stubs
     out = {}
     for src, texts in raw.items():
@@ -105,9 +113,11 @@ def load(d, rng):
     return out
 
 
-LABEL = {"mine": 1, "sehaj": 1, "amrit": 1, "wikichat": 1, "anudesh": 1, "aya": 0, "wiki": 0, "news": 0}
+LABEL = {"mine": 1, "sehaj": 1, "amrit": 1, "wikichat": 1, "anudesh": 1, "evasive": 1, "evasive_held": 1,
+         "aya": 0, "wiki": 0, "news": 0, "reviews": 0}
+ALWAYS_TEST = {"evasive_held"}
 CAP = 15000  # max training chunks per source, so no single source dominates
-WEIGHT = {"mine": 30.0}  # few but diverse samples, upweighted
+WEIGHT = {"mine": 30.0, "evasive": 20.0, "reviews": 20.0}  # few but diverse samples, upweighted
 
 
 def matrix(rows):
@@ -125,7 +135,7 @@ def main(d, out, holdout=None):
     for src, docs in data.items():
         rows = []
         for doc, cs in docs.items():
-            part = test if src == holdout or (src != "mine" and rng.random() < 0.15) else rows
+            part = test if src == holdout or src in ALWAYS_TEST or (src != "mine" and rng.random() < 0.15) else rows
             part += [(c, LABEL[src], src) for c in cs]
         train += rng.sample(rows, min(len(rows), CAP))
     # Balance classes.
